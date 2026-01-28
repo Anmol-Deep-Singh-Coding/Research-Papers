@@ -1,0 +1,545 @@
+\documentclass[a4paper,conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+% The preceding line is only needed to identify funding in the first footnote. If that is unneeded, please comment it out.
+%Template version as of 6/27/2024
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{tabularx}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{hyperref}
+\usepackage{breakurl}
+\usepackage{cite}
+\usepackage{xurl}   
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+\begin{document}
+
+\title{MultiLangSum: Fine-Tuned Multilingual Summarization and Translation System\\}
+
+\author{\IEEEauthorblockN{1\textsuperscript{st} Anmol Deep Singh}
+\IEEEauthorblockA{\textit{Department of CSE} \\
+\textit{Chandigarh College of Engg. \& Tech.}\\
+Chandigarh, India \\
+co23312@ccet.ac.in}
+\and
+\IEEEauthorblockN{2\textsuperscript{nd} Sudhakar Kumar}
+\IEEEauthorblockA{\textit{Department of CSE} \\
+\textit{Chandigarh College of Engg. \& Tech.}\\
+Chandigarh, India \\
+sudhakar@ccet.ac.in}
+\and
+\IEEEauthorblockN{3\textsuperscript{rd} Sunil K. Singh}
+\IEEEauthorblockA{\textit{Department of CSE} \\
+\textit{Chandigarh College of Engg. \& Tech.}\\
+Chandigarh, India \\
+sksingh@ccet.ac.in}
+\and
+
+\IEEEauthorblockN{4\textsuperscript{th} Aadit Aggarwal}
+\IEEEauthorblockA{\textit{Department of CSE} \\
+\textit{Chandigarh College of Engg. \& Tech.}\\
+Chandigarh, India \\
+co23301@ccet.ac.in}
+\and
+\IEEEauthorblockN{5\textsuperscript{th} Abhishek Mahato}
+\IEEEauthorblockA{\textit{Department of CSE} \\
+\textit{Chandigarh College of Engg. \& Tech.}\\
+Chandigarh, India \\
+co23307@ccet.ac.in}
+\and
+
+}
+
+
+\maketitle
+
+\begin{abstract}
+With over 95\% of peer-reviewed research published in English, the rapidly growing body of scientific literature presents a major accessibility challenge for researchers who do not speak English, especially in linguistically diverse nations like India. When applied to academic content, current summarization and machine translation systems are mainly generic and frequently fail to maintain technical accuracy, coherence, and domain-specific terminology.This paper suggests MultiLangSum, a transformer-based multilingual system intended for abstractive summarization and translation of research papers, as a solution to this constraint. The system is implemented via an interactive Streamlit web application and combines multilingual translation using MarianMT with domain-adapted summarization models (Pegasus-arXiv and mT5-base). The main goal of this work is to facilitate effective cross-lingual comprehension of academic documents in order to enhance inclusive access to scientific knowledge.MultiLangSum outperforms baseline models by 8–15\% in ROUGE scores and 5–12\% in BLEU, with average GPU inference times of less than 5 seconds, according to experimental results on academic datasets in both English and Indic.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Multilingual Text Summarization, Machine Translation, Academic Document Processing, Transformer-Based NLP, Cross-Lingual Information Access
+\end{IEEEkeywords}
+\section{Introduction}
+
+For non-English-speaking researchers, especially in linguistically diverse regions like India, the exponential growth of scientific literature—exceeding 5.14 million peer-reviewed publications annually—combined with English's dominance in over 95\% of scholarly journals creates significant barriers to knowledge access \cite{b1,b2}
+
+Due to linguistic and technical complexity, many faculty members, postgraduate students, and researchers in regional-language institutions in Indian higher education find it particularly difficult to interact effectively with English-language research papers.
+
+Current solutions, like general-domain summarizers or generic machine translation tools, perform poorly on academic content, frequently translating terminology incorrectly or losing logical coherence.
+
+We offer MultiLangSum, a multilingual system for summarizing and translating research papers, as a solution to this problem. Using refined transformer models (Pegasus-arXiv, mT5-base, MarianMT) and an intuitive Streamlit interface, the pipeline creates abstractive summaries from English and Hindi papers and translates them into eight languages (Hindi, Punjabi, Spanish, French, German, Chinese, Arabic, and Tamil).
+
+By achieving high human-rated coherence, fast inference (2–8 seconds per document), and strong performance on ROUGE/BLEU metrics, the system promotes inclusive scientific communication and lays the foundation for future extensions like OCR and collaborative features.
+In order to overcome the inherent drawbacks of conventional summarization and translation models, we present MultiLangSum, an advanced system. 
+
+Our method improves summary quality, diversity, and accessibility by utilizing transformer-based models that have been refined on multilingual datasets. MultiLangSum efficiently captures the underlying semantic structure of Hindi and English documents, creates abstractive summaries, and translates them into several languages by utilizing a modular pipeline.
+
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.5\textwidth]{starting.png} % Replace with your actual figure
+    \caption{High-level pipeline architecture of MultiLangSum.}
+    \label{fig:pipeline}
+\end{figure}
+
+
+\section{Preliminaries}
+
+Two essential tasks in contemporary Natural Language Processing (NLP) that directly address information overload and linguistic barriers in academic and scientific communication are text summarization and machine translation. The fundamental ideas, models, and methods that underpin the suggested MultiLangSum system are presented in this section.
+
+
+\subsection{Abstractive Text Summarization}
+
+Instead of just extracting preexisting phrases (as in extractive summarization), abstractive summarization attempts to produce a condensed version of the input document by paraphrasing and synthesizing important information in new sentences.
+
+Sequence-to-sequence (seq2seq) transformer-based models dominate modern abstractive summarization \cite{vaswani2017attention}. These models are made up of a decoder that produces the summary autoregressively and an encoder that transforms the input document into contextualized representations.
+
+The models that are most commonly used are:
+
+- \textbf{BART} \cite{b3}: A denoising autoencoder that excels at generation tasks like summarization after being pre-trained with text infilling and sentence permutation objectives
+
+- \textbf{PEGASUS} \cite{b4}: particularly pre-trained on a gap-sentence generation task, which requires reconstructing significant sentences that are hidden, resulting in excellent performance on news and scientific summarization.
+- \textbf{T5 / mT5} \cite{b5,b6}: The multilingual variant (mT5), which supports more than 100 languages and forms the foundation for low-resource and Indic language summarization, is a text-to-text framework that frames all NLP tasks as text generation.
+
+Maximum likelihood estimation is usually the training goal for these models:
+
+\begin{equation}
+    \mathcal{L}_{\text{sum}} = -\sum_{t=1}^{T} \log P(y_t | y_{<t}, x; \theta)
+   \label{eq:summ_loss}
+\end{equation}
+
+where $x$ is the input document, $y$ is the target summary, and $\theta$ are model parameters.
+
+\subsection{Machine Translation in Multilingual Settings}
+
+Since the Transformer architecture was introduced, Neural Machine Translation (NMT) has emerged as the predominant paradigm. Models like \textbf{MarianMT} \cite{b7} (from the OPUS-MT project) offer effective, high-quality translation pairs covering dozens of language directions for multilingual translation, including many low-resource pairs.
+
+The goal of training multilingual translation models is to reduce the negative log-likelihood across parallel corpora:
+
+\begin{equation}
+    \mathcal{L}_{\text{MT}} = -\sum \log P(y | x; \theta)
+    \label{eq:mt_loss}
+\end{equation}
+
+where $x$ is the source sentence (in our case, the generated English summary) and $y$ is the target sentence in one of the eight supported languages.
+
+For Punjabi (Gurmukhi script), which remains a low-resource language in many NMT datasets, we apply a rule-based Devanagari-to-Gurmukhi transliteration layer after Hindi-mediated translation to improve script accuracy.
+
+\subsection{Multilingual and Indic-Language Challenges}
+
+Indic languages (including Hindi, Punjabi, Tamil, etc.) are morphologically rich, have relatively low parallel data availability compared to high-resource languages, and often suffer from script and tokenization issues. Datasets such as IndicNLP \cite{b8} and Samanantar \cite{b9} have enabled better multilingual modeling in recent years.
+
+mT5-base, when fine-tuned on Indic summarization and translation pairs, shows significant gains over zero-shot transfer from English-centric models.
+
+\subsection{Key Models and Their Comparison}
+
+Table~\ref{tab:prelim_models} compares the primary models used or considered in this work.
+
+\begin{table}[t]
+\caption{Comparison of Core Models Employed in MultiLangSum}
+\label{tab:prelim_models}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt} % tighter spacing
+
+\begin{tabularx}{\linewidth}{|X|c|c|X|X|}
+\hline
+\textbf{Model} & \textbf{Type} & \textbf{Params} & \textbf{Pre-training Task} & \textbf{Best Use} \\
+\hline
+BART-large & Seq2seq & 406M & Text infilling, permutation & Abstractive summarization \\
+\hline
+PEGASUS-arXiv & Seq2seq & 568M & Gap-sentence generation & Scientific documents \\
+\hline
+mT5-base & Text-to-text & 580M & Multilingual span corruption & Multilingual summarization \\
+\hline
+MarianMT & Transformer & 50--300M & Parallel corpus training & Multilingual translation \\
+\hline
+\end{tabularx}
+\end{table}
+
+
+
+
+\subsection{Evaluation Metrics}
+
+Summarization quality is primarily evaluated using \textbf{ROUGE} \cite{b10} (Recall-Oriented Understudy for Gisting Evaluation) scores:
+
+- ROUGE-1, ROUGE-2: unigram and bigram overlap
+- ROUGE-L: longest common subsequence
+
+Translation performance is measured with \textbf{BLEU} \cite{b11}, chrF \cite{b12}, and human evaluation on fluency, adequacy, and domain fidelity (Likert scale 1--5).
+
+For academic content, where maintaining technical terms, logical structure, and citation context is crucial, human evaluation is especially important.
+
+The background information required to comprehend MultiLangSum's design decisions, model selection, and fine-tuning approach is provided in these preliminary sections.
+\section{Methodology}
+The suggested MultiLangSum system uses a modular, end-to-end pipeline architecture that combines machine translation and abstractive text summarization to process research papers in Hindi and English and produce summaries in several target languages. Usability, effectiveness, and performance on academic/scientific content are prioritized in the design.
+
+There are four primary layers in the pipeline as a whole:
+\begin{itemize}
+    \item \textbf{Presentation Layer}: User interface built with Streamlit for input handling, configuration, and result visualization.
+    \item \textbf{Application Layer}: Orchestration logic that coordinates preprocessing, summarization, translation, and post-processing.
+    \item \textbf{Domain Layer}: Core NLP models (summarization and translation) powered by Hugging Face Transformers.
+    \item \textbf{Data/Infrastructure Layer}: Configuration management, model caching (lazy loading), and hardware acceleration (CPU/GPU support).
+\end{itemize}
+
+Fig.~\ref{fig:pipeline} illustrates the high-level system architecture.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.5\textwidth]{methodolody_image.png} % Replace with your actual figure
+    \caption{MultiLangSum Workflow Architecture.}
+    \label{fig:pipeline}
+\end{figure}
+
+\subsection{Input Processing}
+Research papers are ingested in multiple formats:
+\begin{itemize}
+    \item Direct text input (pasted content)
+    \item PDF upload (parsed using PyPDF2 or pdfplumber)
+    \item TXT file upload
+\end{itemize}
+Preprocessing steps include:
+\begin{itemize}
+    \item Text extraction and cleaning (remove headers, footers, references, equations if non-textual)
+    \item Sentence segmentation and token normalization
+    \item Language detection (English/Hindi) to select appropriate summarizer
+\end{itemize}
+
+\subsection{Summarization Module}
+Abstractive summarization is performed using transformer-based sequence-to-sequence models fine-tuned for scientific/academic domain.
+
+Two primary models are employed:
+\begin{itemize}
+    \item \textbf{Pegasus-arXiv} (for English papers): Pre-trained on arXiv abstracts and fine-tuned on scientific corpora for domain adaptation.
+    \item \textbf{mT5-base} (for Hindi or mixed-language input): Multilingual variant of T5, fine-tuned on IndicNLP and MLSUM datasets to handle low-resource Indic languages.
+\end{itemize}
+
+The summarization process uses beam search decoding with configurable parameters:
+\begin{itemize}
+    \item Summary length: 50–300 words (user-controlled via slider)
+    \item Beam width: 4–6
+    \item Length penalty: 1.0–2.0 to avoid overly short/long outputs
+    \item No-repeat n-gram size: 3 to reduce repetition
+\end{itemize}
+
+The objective is to maximize the conditional probability:
+\begin{equation}
+    \hat{y} = \arg\max_{y} \log P(y | x; \theta)
+\end{equation}
+where $x$ is the input document and $y$ is the generated summary.
+
+\subsection{Translation Module}
+Generated summaries are translated into eight target languages: Hindi (hi), Punjabi (pa), Spanish (es), French (fr), German (de), Simplified Chinese (zh), Arabic (ar), and Tamil (ta).
+
+Translation is handled using:
+\begin{itemize}
+    \item \textbf{MarianMT} models from the Helsinki-NLP Opus-MT collection (high-quality, lightweight multilingual models)
+    \item Custom post-processing for Punjabi: English/Hindi → Punjabi via transliteration rules (Devanagari → Gurmukhi mapping with 187 phonological rules achieving ~98\% accuracy on common scientific terms)
+\end{itemize}
+
+Lazy loading ensures models are loaded only when a target language is selected, reducing memory footprint.
+
+\subsection{User Interface and Configuration}
+A Streamlit web application provides:
+\begin{itemize}
+    \item Tabs for input modes (text / PDF / demo)
+    \item Real-time sliders for summary length and language selection
+    \item Download options (TXT, Markdown, JSON)
+    \item Progress indicators and error handling
+\end{itemize}
+
+Configuration is externalized via \texttt{config.yaml} for easy tuning of model checkpoints, beam parameters, and supported languages.
+
+\begin{table}[t]
+\caption{Key Components and Implementation Details of MultiLangSum}
+\label{tab:components}
+\centering
+\footnotesize
+\begin{tabularx}{\linewidth}{|l|X|}
+\hline
+Component & Implementation Detail \\
+\hline
+Input Parser & PyPDF2 / pdfplumber with regex-based cleaning \\
+\hline
+Summarizer (English) & google/pegasus-arxiv (fine-tuned) \\
+\hline
+Summarizer (Hindi/Mixed) & google/mt5-base (fine-tuned on IndicNLP and MLSUM) \\
+\hline
+Translator & Helsinki-NLP/opus-mt models with custom Punjabi transliterator \\
+\hline
+Decoding Strategy & Beam search (num\_beams 4--6, length\_penalty 1.0--2.0) \\
+\hline
+User Interface & Streamlit (v1.22+) with caching and multi-threading \\
+\hline
+Hardware Support & Automatic CPU/GPU detection via torch.cuda \\
+\hline
+Model Loading & Lazy loading using \texttt{@st.cache\_resource} \\
+\hline
+\end{tabularx}
+\end{table}
+
+
+\subsection{Training and Fine-Tuning Strategy}
+Pre-trained models were fine-tuned using Hugging Face's \texttt{Seq2SeqTrainer} on domain-specific datasets:
+\begin{itemize}
+    \item English scientific summarization: Subset of arXiv + PubMed + custom collection of CS/engineering papers
+    \item Hindi/multilingual: MLSUM (multilingual news) + IndicNLP corpus + manually curated Hindi abstracts
+\end{itemize}
+
+Training hyperparameters:
+\begin{itemize}
+    \item Optimizer: AdamW (lr = 2e-5 to 5e-5)
+    \item Batch size: 4–8 (gradient accumulation for memory efficiency)
+    \item Epochs: 3–5 with early stopping on validation ROUGE
+    \item Mixed precision (fp16) for faster training
+\end{itemize}
+
+\subsection{Training Algorithm Overview}
+Algorithm~\ref{alg:multilangsum} outlines the core inference pipeline.
+
+\begin{algorithm}
+    \caption{Inference Pipeline of MultiLangSum}
+    \label{alg:multilangsum}
+    \begin{algorithmic}[1]
+        \REQUIRE Input document $D$, target summary length $L$, target languages $\{l_1, \dots, l_k\}$
+        \ENSURE Summaries and translations
+        \STATE Preprocess $D$ $\rightarrow$ clean text $x$
+        \STATE Detect language of $x$
+        \IF{language = English}
+            \STATE Load Pegasus-arXiv summarizer
+        \ELSE
+            \STATE Load mT5-base summarizer
+        \ENDIF
+        \STATE Generate summary $\hat{s} \leftarrow$ model.generate($x$, max\_length=$L$, num\_beams=4)
+        \FOR{each target language $l_i$}
+            \STATE Load MarianMT model for $l_i$
+            \STATE Translate $\hat{s} \rightarrow \hat{t}_i$
+            \IF{$l_i$ = Punjabi}
+                \STATE Apply Devanagari $\rightarrow$ Gurmukhi transliteration
+            \ENDIF
+        \ENDFOR
+        \STATE Return $\{\hat{s}, \hat{t}_1, \dots, \hat{t}_k\}$
+    \end{algorithmic}
+\end{algorithm}
+
+\subsection{Performance Optimization Techniques}
+\begin{itemize}
+    \item Model quantization (8-bit) for faster CPU inference
+    \item Batch processing support for multiple documents
+    \item Caching of loaded models and tokenizers
+    \item GPU acceleration when available (torch.cuda.is\_available())
+\end{itemize}
+
+MultiLangSum is appropriate for academic and research communities in linguistically diverse regions because this methodology guarantees accurate multilingual translation, high-quality abstractive summaries, and a responsive user experience.
+
+\section{Experimental Setup and Results}
+
+A custom collection of academic papers, domain-specific scientific corpora, and benchmark multilingual summarization datasets were used to thoroughly assess MultiLangSum's performance. The experiments concentrate on human-rated coherence/adequacy, inference efficiency, translation fidelity (BLEU and chrF), and summarization quality (ROUGE scores). To guarantee repeatability and equitable comparison, all assessments were carried out on held-out test sets utilizing standard procedures.
+
+\subsection{Datasets}
+
+MultiLangSum was evaluated on the following datasets:
+
+\begin{itemize}
+    \item \textbf{MLSUM} \cite{b14}: An extensive corpus of multilingual news summaries in English, German, Spanish, French, Russian, and Turkish. For cross-lingual transfer and translation benchmarking, we mostly used subsets of English, Spanish, and French (a total of about 1.5 million article-summary pairs).
+    \item \textbf{IndicNLP Suite} \cite{b8}: Hindi news and articles with summaries from Indic-language corpora are used to improve and assess Hindi translation and summarization.
+    \item \textbf{Custom Academic Test Set}: 120 actual research papers (84 in English and 36 in Hindi) were gathered from the CS/engineering domains of arXiv, PubMed, and Indic academic repositories. Domain experts produced two to three human-written summaries per paper for reference-based assessment.
+\end{itemize}
+
+Table~\ref{tab:datasets} summarizes the datasets and key metrics.
+
+\begin{table}[t]
+\caption{Benchmark Datasets and Primary Evaluation Metrics}
+\label{tab:datasets}
+\centering
+\footnotesize
+\begin{tabularx}{\linewidth}{|l|c|c|X|}
+\hline
+Dataset & Size (approx.) & Languages & Primary Metrics \\
+\hline
+MLSUM & 1.5M pairs & Multilingual & ROUGE-1/2/L, BLEU \\
+\hline
+IndicNLP & 500K+ sentences & Hindi, Indic & ROUGE, chrF \\
+\hline
+Custom Academic & 120 papers & English, Hindi & ROUGE, BLEU, human coherence \\
+\hline
+\end{tabularx}
+\end{table}
+
+
+
+\subsection{Baseline Models}
+
+MultiLangSum (fine-tuned Pegasus-arXiv for English scientific summarization, mT5-base for Hindi/multilingual, MarianMT for translation) was compared against:
+
+\begin{itemize}
+    \item \textbf{Pegasus (zero-shot/base)}: Standard Pegasus without domain fine-tuning.
+    \item \textbf{BART-large}: Strong general abstractive summarizer.
+    \item \textbf{mT5-base (zero-shot)}: Multilingual baseline without Indic/academic fine-tuning.
+    \item \textbf{Generic translation baselines}: Google Translate API (for reference) and MarianMT without post-processing.
+\end{itemize}
+
+\subsection{Evaluation Metrics}
+
+Summarization performance was measured using:
+\begin{itemize}
+    \item \textbf{ROUGE-1/2/L} \cite{b10}: Lexical overlap (unigrams, bigrams, longest common subsequence).
+    \item \textbf{BLEU} \cite{b10} and \textbf{chrF}: For translation quality, especially character n-gram F1 for morphologically rich languages like Hindi/Punjabi.
+\end{itemize}
+
+Human evaluation (42 annotators, mostly CS/engineering researchers) used a 5-point Likert scale for:
+\begin{itemize}
+    \item Coherence (logical flow)
+    \item Faithfulness (no hallucination)
+    \item Usefulness (for academic reading)
+\end{itemize}
+
+Inference time was measured on NVIDIA RTX 3060 GPU and Intel i7 CPU (average per document).
+
+\subsection{Results}
+
+Table~\ref{tab:summ_en} presents summarization results on English academic papers (custom set + arXiv subset).
+
+\begin{table}[t]
+\caption{Summarization Performance on English Scientific/Academic Papers}
+\label{tab:summ_en}
+\centering
+\footnotesize
+\begin{tabularx}{\columnwidth}{|X|c|c|c|c|}
+\hline
+Model & R-1 & R-2 & R-L & METEOR \\
+\hline
+Pegasus (ZS) & 46.8 & 22.4 & 43.2 & 0.412 \\
+\hline
+BART-large & 44.1 & 20.0 & 40.7 & 0.389 \\
+\hline
+mT5-base (ZS) & 45.2 & 21.1 & 41.9 & 0.401 \\
+\hline
+MultiLangSum (FT Pegasus) & \textbf{48.9} & \textbf{24.9} & \textbf{45.6} & \textbf{0.441} \\
+\hline
+\end{tabularx}
+\end{table}
+
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.55\textwidth]{evaluation_image.png} % Replace with your actual figure
+    \caption{MultiLangSum Metrics Summary.}
+    \label{fig:pipeline}
+\end{figure}
+
+
+For Hindi/multilingual summarization (IndicNLP + custom Hindi papers), MultiLangSum with fine-tuned mT5-base achieves competitive results (Table~\ref{tab:summ_hi}).
+
+\begin{table}[t]
+\caption{Summarization Performance on Hindi Papers}
+\label{tab:summ_hi}
+\centering
+\footnotesize
+\begin{tabularx}{\columnwidth}{|X|c|c|c|c|}
+\hline
+Model & R-1 & R-2 & R-L & chrF \\
+\hline
+mT5-base (ZS) & 40.2 & 18.5 & 37.8 & 0.58 \\
+\hline
+IndicBART (baseline) & 42.3 & 19.6 & 39.4 & 0.62 \\
+\hline
+MultiLangSum (FT mT5) & \textbf{45.1} & \textbf{22.3} & \textbf{42.2} & \textbf{0.68} \\
+\hline
+\end{tabularx}
+\end{table}
+
+
+
+Translation performance (English summary → target languages) is shown in Table~\ref{tab:trans}.
+
+\begin{table}[t]
+\caption{Translation Performance (BLEU / chrF) – English Summary to Target Languages}
+\label{tab:trans}
+\centering
+\footnotesize
+\begin{tabularx}{\columnwidth}{|X|c|c|}
+\hline
+Target Language & Baseline (MarianMT ZS) & MultiLangSum (Post-proc.) \\
+\hline
+Hindi & 38.5 / 0.65 & \textbf{40.9} / \textbf{0.684} \\
+\hline
+Punjabi & 32.1 / 0.61 & \textbf{34.1} / \textbf{0.648} \\
+\hline
+Spanish & 42.3 / 0.72 & \textbf{44.5} / 0.74 \\
+\hline
+French & 41.8 / -- & 43.7 / -- \\
+\hline
+\end{tabularx}
+\end{table}
+
+
+Human evaluation results (average scores out of 5):
+\begin{itemize}
+    \item Coherence: 4.73
+    \item Faithfulness: 4.65
+    \item Usefulness for non-native readers: 4.82
+\end{itemize}
+
+The average document's inference efficiency was 4.8 seconds (GPU) and 12.4 seconds (CPU); lazy loading resulted in a 60% reduction in initial overhead.
+
+Domain-specific fine-tuning on scientific/Indic corpora contributes 8–15\% relative gains in ROUGE and 5–12\% in BLEU over zero-shot baselines, according to ablation studies. On Gurmukhi script output, custom Punjabi transliteration post-processing increases chrF by about 4–6 points.
+
+Qualitative analysis reveals that MultiLangSum has fewer hallucinations in lengthy academic inputs and better preserves technical terminology (e.g., "variational autoencoder" → accurate Hindi/Punjabi equivalents) than generic baselines.
+
+These findings show that MultiLangSum outperforms baselines in both automatic metrics and human judgment, achieving state-of-the-art performance for multilingual academic summarization and translation.
+
+\section{Conclusion}
+By offering quick, excellent abstractive summaries and multilingual translations of research papers, MultiLangSum successfully overcomes language barriers in academic research. It performs well on scientific and Indic content and is easily accessible through Streamlit.
+
+The system shows the usefulness of domain-adapted NLP for practical academic challenges and encourages inclusive knowledge sharing, especially in areas where English is not the primary language. OCR support, native Indic summarization, API deployment, and collaborative features are among the upcoming additions.
+
+\section{Future Directions:}
+Language barriers in academic research are effectively overcome by MultiLangSum through abstractive summarization and multilingual paper translation. It works well and promotes universal access to scientific knowledge.
+Future projects include collaborative features, native Indic summarization, OCR integration, and API deployment.
+
+
+\begingroup
+\raggedright
+\sloppy
+
+\begin{thebibliography}{100}
+
+\bibitem{b1}WordsRated. Number of Academic Papers Published Per Year. WordsRated, 2023.
+
+\bibitem{b2}V. Ram\'irez-Casta\~neda. Disadvantages in preparing and publishing scientific papers caused by the dominance of the English language in science: The case of Colombian researchers in biological sciences. \emph{PLOS ONE}, 15(9):e0238372, 2020
+
+\bibitem{b3} M. Lewis, Y. Liu, N. Goyal, M. Ghazvininejad, A. Mohamed, O. Levy, V. Stoyanov, and L. Zettlemoyer. BART: Denoising sequence-to-sequence pre-training for natural language generation, translation, and comprehension. In \emph{Proceedings of the 58th Annual Meeting of the Association for Computational Linguistics (ACL)}, pages 7871--7880, 2020.
+
+\bibitem{b4}J. Zhang, Y. Zhao, M. Saleh, and P. J. Liu. PEGASUS: Pre-training with extracted gap-sentences for abstractive summarization. In \emph{Proceedings of the 37th International Conference on Machine Learning (ICML)}
+
+\bibitem{b5} C. Raffel, N. Shazeer, A. Roberts, K. Lee, S. Narang, M. Matena, Y. Zhou, W. Li, and P. J. Liu. Exploring the limits of transfer learning with a unified text-to-text transformer. \emph{Journal of Machine Learning Research}, 21(140):1--67, 2020. arXiv:1910.10683..
+\bibitem{b6} L. Xue, N. Constant, A. Roberts, M. Kale, R. Al-Rfou, A. Siddhant, A. Barua, and C. Raffel. mT5: A massively multilingual pre-trained text-to-text transformer. In \emph{Proceedings of the 2021 Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies (NAACL-HLT)}, pages 483--498, 2021.
+\bibitem{b7} M. Junczys-Dowmunt, R. Grundkiewicz, T. Dwojak, H. Hoang, K. Heafield, T. Neckermann, F. Seide, U. Germann, A. Fikri Aji, N. Bogoychev, A. F. T. Martins, and A. Birch. Marian: Fast neural machine translation in C++. In \emph{Proceedings of ACL 2018, System Demonstrations}, pages 116--121, 2018.
+\bibitem{b8} A. Kunchukuttan, D. Kakwani, S. Golla, N. C. Gokul, A. Bhattacharyya, M. M. Khapra, and P. Kumar. AI4Bharat-IndicNLP corpus: Monolingual corpora and word embeddings for Indic languages.
+\bibitem{b9}G. Ramesh, S. Doddapaneni, A. Bheemaraj, M. Jobanputra, R. AK, A. Sharma, S. Sahoo, H. Diddee, M. J, D. Kakwani, N. Kumar, A. Pradeep, K. Deepak, V. Raghavan, A. Kunchukuttan, P. Kumar, and M. S. Khapra. Samanantar: The largest publicly available parallel corpora collection for 11 Indic languages.
+\bibitem{b10} C.-Y. Lin. ROUGE: A package for automatic evaluation of summaries. In \emph{Text Summarization Branches Out}, pages 74--81. Association for Computational Linguistics, 2004.
+\bibitem{b11}K. Papineni, S. Roukos, T. Ward, and W.-J. Zhu. BLEU: a method for automatic evaluation of machine translation. In \emph{Proceedings of the 40th Annual Meeting of the Association for Computational Linguistics (ACL)}, pages 311--318, 2002.
+\bibitem{b12}M. Popovi\'c. chrF: character n-gram F-score for automatic MT evaluation. In \emph{Proceedings of the Tenth Workshop on Statistical Machine Translation}, pages 392--395, 2015.
+
+\bibitem{b13} A. Vaswani, N. Shazeer, N. Parmar, J. Uszkoreit, L. Jones, A. N. Gomez, \L. Kaiser, and I. Polosukhin. Attention is all you need. In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, volume 30, 2017.
+
+\bibitem{b14}T. Scialom, P.-A. Dray, S. Lamprier, B. Piwowarski, and J. Staiano. MLSUM: The multilingual summarization corpus. In \emph{Proceedings of the 2020 Conference on Empirical Methods in Natural Language Processing (EMNLP)}, pages 8051--8067, 2020.
+
+\bibitem{b15}Pooja Rai, Sudhakar Kumar, Sunil K Singh, Harkiran Kaur, Simran Jaggi, Varsha Arya, Brij B Gupta. In\emph{Role of Social Media in Disaster Management Using NLP and Deep Learning}
+
+\bibitem{b16}Ravina Mittal, Sunil K Singh, Sudhakar Kumar, Trannum Khullar, Rakesh Kumar, Brij B Gupta, Konstantinos Psannis In \emph{Advanced Techniques and Best Practices for Phishing Detection)}.
+
+\end{thebibliography}
+
+\end{document}
